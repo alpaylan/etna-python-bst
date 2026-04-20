@@ -1,0 +1,3 @@
+name = "bst"
+language = "Python"
+description = "Binary Search Tree property-based testing workload (Python / Hypothesis)."
