@@ -9,8 +9,8 @@
           "args": [
             "run",
             "main.py",
-            "quickcheck",
-            "$property"
+            "${strategy}",
+            "${property}"
           ],
           "run_at": "${workload_path}"
         }
@@ -23,12 +23,15 @@
           "args": [
             "run",
             "main-sampler.py",
-            "$property",
-            "$tests"
+            "${property}",
+            "${tests}"
           ],
           "run_at": "${workload_path}"
         }
       }
     ]
+  },
+  "tags": {
+    "strategy": ["bespoke"]
   }
 }
