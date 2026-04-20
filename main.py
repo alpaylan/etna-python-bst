@@ -1,4 +1,5 @@
 import argparse
+import json
 import sys
 import time
 
@@ -46,29 +47,52 @@ PROPS = {
 }
 
 
+def emit_result(
+    status: str,
+    tests: int,
+    discards: int,
+    counterexample,
+    error,
+    started_ns: int,
+) -> None:
+    elapsed_ns = time.monotonic_ns() - started_ns
+    result = {
+        "counterexample": None if counterexample is None else str(counterexample),
+        "discards": discards,
+        "error": error,
+        "execution_time": None,
+        "generation_time": None,
+        "shrinking_time": None,
+        "status": status,
+        "tests": tests,
+        "time": f"{elapsed_ns}ns",
+    }
+    print(json.dumps(result))
+
+
 def run_bespoke(property_name: str, max_tests: int, max_seconds: int) -> int:
     prop = PROPS[property_name]
+    started_ns = time.monotonic_ns()
     start = time.time()
-    passed = 0
+    tests = 0
     # Evaluate property over generated examples, stop on first failure
-    for i in range(1, max_tests + 1):
+    for _ in range(1, max_tests + 1):
         if time.time() - start > max_seconds:
             break
         example = prop.strategy.example()
+        tests += 1
         try:
             ok = True
             if prop.property is not None:
                 ok = bool(prop.property(example))
         except Exception as exc:  # Treat exceptions as failures
-            print(f"FAILED after {i - 1} tests. Exception on example: {example}")
-            print(f"Exception: {exc}")
-            return 1
+            emit_result("failed", tests, 0, example, str(exc), started_ns)
+            return 0
         if not ok:
-            print(f"FAILED after {i - 1} tests. Counterexample: {example}")
-            return 1
-        passed += 1
+            emit_result("failed", tests, 0, example, None, started_ns)
+            return 0
 
-    print(f"OK, passed {passed} tests")
+    emit_result("passed", tests, 0, None, None, started_ns)
     return 0
 
 
