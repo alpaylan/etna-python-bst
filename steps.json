@@ -10,9 +10,12 @@
             "run",
             "main.py",
             "${strategy}",
-            "${property}"
+            "${property}",
+            "--seed",
+            "${seed}"
           ],
-          "run_at": "${workload_path}"
+          "run_at": "${workload_path}",
+          "params": ["workload_path", "strategy", "property"]
         }
       }
     ],
@@ -27,6 +30,21 @@
             "${tests}"
           ],
           "run_at": "${workload_path}"
+        }
+      }
+    ],
+    "test": [
+      {
+        "Command": {
+          "command": "uv",
+          "args": [
+            "run",
+            "main-test.py",
+            "${inputs}",
+            "${property}"
+          ],
+          "run_at": "${workload_path}",
+          "params": ["workload_path", "inputs", "property"]
         }
       }
     ]

@@ -1,6 +1,7 @@
 name = "bst-python"
 language = "Python"
 description = "Binary search tree workload (Python / Hypothesis)."
+strategies = ["bespoke"]
 
 mutations = [
   "insert_1",
