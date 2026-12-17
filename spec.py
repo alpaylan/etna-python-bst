@@ -76,6 +76,14 @@ def implies(cond: bool, th: Callable[[], bool]) -> bool:
     return (not cond) or th()
 
 
+def same_contents(t1: BST, t2: BST) -> bool:
+    """Trees are equivalent when they hold the same bindings (`=~=` in the
+    Haskell original, `t1 =~= t2 = toList t1 == toList t2`). Insertion order
+    changes a tree's shape but not its contents, so the metamorphic
+    properties compare with this, not `==`."""
+    return to_list(t1) == to_list(t2)
+
+
 def prop_insert_valid(t: BST, k: int, v: int) -> bool:
     return implies(is_bst(t), lambda: is_bst(insert(k, v, t)))
 
@@ -85,7 +93,10 @@ def prop_delete_valid(t: BST, k: int) -> bool:
 
 
 def prop_union_valid(t1: BST, t2: BST) -> bool:
-    return implies(is_bst(t1), lambda: is_bst(union(t1, t2)))
+    return implies(
+        is_bst(t1),
+        lambda: implies(is_bst(t2), lambda: is_bst(union(t1, t2))),
+    )
 
 
 def prop_insert_post(t: BST, k: int, k2: int, v: int) -> bool:
@@ -140,9 +151,9 @@ def prop_union_model(t1: BST, t2: BST) -> bool:
 def prop_insert_insert(t: BST, k: int, k2: int, v: int, v2: int) -> bool:
     return implies(
         is_bst(t),
-        lambda: (
-            insert(k, v, insert(k2, v2, t))
-            == (insert(k, v, t) if k == k2 else insert(k2, v2, insert(k, v, t)))
+        lambda: same_contents(
+            insert(k, v, insert(k2, v2, t)),
+            (insert(k, v, t) if k == k2 else insert(k2, v2, insert(k, v, t))),
         ),
     )
 
@@ -150,9 +161,9 @@ def prop_insert_insert(t: BST, k: int, k2: int, v: int, v2: int) -> bool:
 def prop_insert_delete(t: BST, k: int, k2: int, v: int) -> bool:
     return implies(
         is_bst(t),
-        lambda: (
-            insert(k, v, delete(k2, t))
-            == (insert(k, v, t) if k == k2 else delete(k2, insert(k, v, t)))
+        lambda: same_contents(
+            insert(k, v, delete(k2, t)),
+            (insert(k, v, t) if k == k2 else delete(k2, insert(k, v, t))),
         ),
     )
 
@@ -161,7 +172,10 @@ def prop_insert_union(t: BST, t2: BST, k: int, v: int) -> bool:
     return implies(
         is_bst(t),
         lambda: implies(
-            is_bst(t2), lambda: insert(k, v, union(t, t2)) == union(insert(k, v, t), t2)
+            is_bst(t2),
+            lambda: same_contents(
+                insert(k, v, union(t, t2)), union(insert(k, v, t), t2)
+            ),
         ),
     )
 
@@ -169,15 +183,18 @@ def prop_insert_union(t: BST, t2: BST, k: int, v: int) -> bool:
 def prop_delete_insert(t: BST, k: int, k2: int, v: int) -> bool:
     return implies(
         is_bst(t),
-        lambda: (
-            delete(k, insert(k2, v, t))
-            == (delete(k, t) if k == k2 else insert(k2, v, delete(k, t)))
+        lambda: same_contents(
+            delete(k, insert(k2, v, t)),
+            (delete(k, t) if k == k2 else insert(k2, v, delete(k, t))),
         ),
     )
 
 
 def prop_delete_delete(t: BST, k: int, k2: int) -> bool:
-    return implies(is_bst(t), lambda: delete(k, delete(k2, t)) == delete(k2, delete(k, t)))
+    return implies(
+        is_bst(t),
+        lambda: same_contents(delete(k, delete(k2, t)), delete(k2, delete(k, t))),
+    )
 
 
 def prop_delete_union(t1: BST, t2: BST, k: int) -> bool:
@@ -185,7 +202,9 @@ def prop_delete_union(t1: BST, t2: BST, k: int) -> bool:
         is_bst(t1),
         lambda: implies(
             is_bst(t2),
-            lambda: delete(k, union(t1, t2)) == union(delete(k, t1), delete(k, t2)),
+            lambda: same_contents(
+                delete(k, union(t1, t2)), union(delete(k, t1), delete(k, t2))
+            ),
         ),
     )
 
@@ -195,14 +214,16 @@ def prop_union_delete_insert(t1: BST, t2: BST, k: int, v: int) -> bool:
         is_bst(t1),
         lambda: implies(
             is_bst(t2),
-            lambda: union(delete(k, t1), insert(k, v, t2))
-            == insert(k, v, union(t1, t2)),
+            lambda: same_contents(
+                union(delete(k, t1), insert(k, v, t2)),
+                insert(k, v, union(t1, t2)),
+            ),
         ),
     )
 
 
 def prop_union_union_idempotent(t: BST) -> bool:
-    return implies(is_bst(t), lambda: union(t, t) == t)
+    return implies(is_bst(t), lambda: same_contents(union(t, t), t))
 
 
 def prop_union_union_assoc(t1: BST, t2: BST, t3: BST) -> bool:
