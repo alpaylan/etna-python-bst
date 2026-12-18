@@ -12,5 +12,5 @@ etna workload add https://github.com/alpaylan/etna-python-bst
 
 ## Dependencies
 
-Managed via [`uv`](https://github.com/astral-sh/uv); `main.py` and
-`main-sampler.py` are invoked as `uv run ...`.
+Managed via [`uv`](https://github.com/astral-sh/uv); `main.py`,
+`main-sampler.py`, and `main-test.py` are invoked as `uv run ...`.

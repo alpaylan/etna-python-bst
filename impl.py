@@ -137,7 +137,7 @@ def above(k: int, t: BST) -> BST:
                 return _node(above(k, l), k2, v2, r)
 
 
-# Union with fuel (mirrors Rust union_8 variant)
+# Union with fuel (mirrors the Rust port)
 def union_(l: BST, r: BST, f: int) -> BST:
     if f == 0:
         return E()
@@ -149,17 +149,12 @@ def union_(l: BST, r: BST, f: int) -> BST:
             return l
         case (T(k1, v1, l1, r1), T(k2, v2, l2, r2)):
             """! union """
-            if k1 == k2:
-                return _node(union_(l1, l2, f1), k1, v1, union_(r1, r2, f1))
-            elif k1 < k2:
-                return _node(
-                    union_(l1, below(k1, l2), f1),
-                    k1,
-                    v1,
-                    union_(r1, _node(above(k1, l2), k2, v2, r2), f1),
-                )
-            else:
-                return union_(_node(l2, k2, v2, r2), _node(l1, k1, v1, r1), f1)
+            return _node(
+                union_(l1, below(k1, r), f1),
+                k1,
+                v1,
+                union_(r1, above(k1, r), f1),
+            )
             """!! union_6 """
             """!
             return _node(l1, k1, v1, _node(union_(r1, l2, f1), k2, v2, r2))

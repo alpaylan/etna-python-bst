@@ -3,6 +3,9 @@ import json
 import sys
 import time
 
+from hypothesis import HealthCheck, Phase, Verbosity, given, seed
+from hypothesis import settings as settings_decorator
+
 from sampling import (
     sample_insert_valid,
     sample_delete_valid,
@@ -70,29 +73,70 @@ def emit_result(
     print(json.dumps(result))
 
 
-def run_bespoke(property_name: str, max_tests: int, max_seconds: int) -> int:
+class BugFound(Exception):
+    """Raised from inside the @given test to stop the campaign at the first
+    failing example; the result line is already printed."""
+
+
+class BudgetExceeded(Exception):
+    """Raised when --max-seconds runs out before a bug is found."""
+
+
+def run_bespoke(
+    property_name: str, max_tests: int, max_seconds: int, seed_value: int | None
+) -> int:
     prop = PROPS[property_name]
     started_ns = time.monotonic_ns()
     start = time.time()
-    tests = 0
-    # Evaluate property over generated examples, stop on first failure
-    for _ in range(1, max_tests + 1):
+    state = {"tests": 0, "failed": False}
+
+    def check(example):
+        if state["failed"]:
+            # Hypothesis replays the failing example once after the campaign
+            # stops; it is not a new test, so don't count or report it again.
+            raise BugFound
+        state["tests"] += 1
         if time.time() - start > max_seconds:
-            break
-        example = prop.strategy.example()
-        tests += 1
+            raise BudgetExceeded
         try:
             ok = True
             if prop.property is not None:
                 ok = bool(prop.property(example))
         except Exception as exc:  # Treat exceptions as failures
-            emit_result("failed", tests, 0, example, str(exc), started_ns)
-            return 0
+            state["failed"] = True
+            emit_result("failed", state["tests"], 0, example, str(exc), started_ns)
+            raise BugFound from None
         if not ok:
-            emit_result("failed", tests, 0, example, None, started_ns)
-            return 0
+            state["failed"] = True
+            emit_result("failed", state["tests"], 0, example, None, started_ns)
+            raise BugFound
 
-    emit_result("passed", tests, 0, None, None, started_ns)
+    # Evaluate the property over Hypothesis-generated examples through its
+    # real API (@given + @seed), stopping at the first failure. The seed
+    # makes the trial reproducible: same seed, same examples, same result.
+    @settings_decorator(
+        database=None,
+        max_examples=max_tests,
+        deadline=None,
+        phases=(Phase.generate,),
+        suppress_health_check=list(HealthCheck),
+        verbosity=Verbosity.quiet,
+    )
+    @given(prop.strategy)
+    def campaign(example):
+        check(example)
+
+    if seed_value is not None:
+        campaign = seed(seed_value)(campaign)
+
+    try:
+        campaign()
+    except BudgetExceeded:
+        pass
+    except BugFound:
+        return 0
+
+    emit_result("passed", state["tests"], 0, None, None, started_ns)
     return 0
 
 
@@ -124,6 +168,14 @@ def main() -> int:
         default=3600,
         help="Maximum wall-clock seconds to run (default: 3600)",
     )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Seed Hypothesis's generator (etna passes each trial a seed). "
+        "The same seed reproduces the same trial: same tests count and "
+        "counterexample.",
+    )
 
     args = parser.parse_args()
 
@@ -134,7 +186,7 @@ def main() -> int:
         )
         return 2
 
-    return run_bespoke(args.property, args.tests, args.max_seconds)
+    return run_bespoke(args.property, args.tests, args.max_seconds, args.seed)
 
 
 if __name__ == "__main__":
